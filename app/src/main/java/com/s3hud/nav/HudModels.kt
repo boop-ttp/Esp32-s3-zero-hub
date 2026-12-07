@@ -36,10 +36,11 @@ data class NavPacket(
     val gpsFixed: Boolean = false
 ) {
     fun toWirePayload(): String {
-        val cleanDist = distance.replace("|", " ").replace("\n", " ").trim()
-        val cleanAct = actionText.replace("|", " ").replace("\n", " ").trim()
-        val cleanSt = street.replace("|", " ").replace("\n", " ").trim()
-        return "N|${if (active) 1 else 0}|${maneuver.code}\vert{}$cleanDist|$cleanAct\vert{}$cleanSt|$speedKmh\vert{}$timeStr\n"
+        val nl = 10.toChar().toString()
+        val cleanDist = distance.replace("|", " ").replace(nl, " ").trim()
+        val cleanAct = actionText.replace("|", " ").replace(nl, " ").trim()
+        val cleanSt = street.replace("|", " ").replace(nl, " ").trim()
+        return "N|${if (active) 1 else 0}|${maneuver.code}|$cleanDist|$cleanAct|$cleanSt|$speedKmh|$timeStr$nl"
     }
 }
 
@@ -57,6 +58,7 @@ data class HudConfig(
     val idleMode: Int = 0
 ) {
     fun toWirePayload(): String {
+        val nl = 10.toChar().toString()
         var flags = 0
         if (showBtIcon) flags = flags or 1
         if (showGpsIcon) flags = flags or 2
@@ -64,7 +66,7 @@ data class HudConfig(
         if (showProgressBar) flags = flags or 8
         if (flip180) flags = flags or 16
         if (invertColor) flags = flags or 32
-        return "C|$layoutMode\vert{}$arrowStyle|$flags\vert{}$brightness|$scrollSpeed\vert{}$idleMode\n"
+        return "C|$layoutMode|$arrowStyle|$flags|$brightness|$scrollSpeed|$idleMode$nl"
     }
 }
 

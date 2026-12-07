@@ -49,7 +49,7 @@ class MapsNotificationListener : NotificationListenerService() {
         val fullRaw = listOf(title, text, bigText, subText).filter { it.isNotEmpty() }.joinToString(" | ")
         if (fullRaw.isEmpty()) return
 
-        val distRegex = Regex("""(\d+(?:[.,]\d+)?\s*(?:km|m|ft|mi))\b""", RegexOption.IGNORE_CASE)
+        val distRegex = Regex("""([0-9]+(?:[.,][0-9]+)?[ ]*(?:km|m|ft|mi))""", RegexOption.IGNORE_CASE)
         val distMatch = distRegex.find(title) ?: distRegex.find(text) ?: distRegex.find(fullRaw)
         val distance = distMatch?.value?.trim() ?: "--"
 
@@ -161,7 +161,18 @@ class MapsNotificationListener : NotificationListenerService() {
 
     private fun normalizeVi(input: String): String {
         val temp = Normalizer.normalize(input, Normalizer.Form.NFD)
-        return Regex("\\p{InCombiningDiacriticalMarks}+")
-            .replace(temp, "").replace('đ', 'd').replace('Đ', 'D').lowercase(Locale.getDefault())
+        val sb = StringBuilder(temp.length)
+        for (ch in temp) {
+            if (Character.getType(ch) != Character.NON_SPACING_MARK.toInt()) {
+                sb.append(
+                    when (ch) {
+                        'đ' -> 'd'
+                        'Đ' -> 'D'
+                        else -> ch.lowercaseChar()
+                    }
+                )
+            }
+        }
+        return sb.toString()
     }
 }
