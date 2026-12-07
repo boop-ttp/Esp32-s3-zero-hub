@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.S3Hud" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#0077CC</item>
+        <item name="colorPrimaryVariant">#0B1220</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:statusBarColor">#0B1220</item>
+    </style>
+</resources>
