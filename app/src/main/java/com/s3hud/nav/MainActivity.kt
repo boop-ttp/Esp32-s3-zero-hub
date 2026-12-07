@@ -22,8 +22,20 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var oledPreview: OledPreviewView
     private lateinit var tvStatus: TextView
+    private lateinit var tvMapsBadge: TextView
+    private lateinit var tvActiveLayoutName: TextView
     private var currentTestManeuver = Maneuver.RIGHT
     private var currentTestSpeed = 0
+    private var selectedLayoutMode = 0
+
+    private val layoutNames = listOf(
+        "Chuẩn Chốt",
+        "Tốc Độ Lớn",
+        "Dẫn Đường",
+        "Buồng Lái",
+        "Đồng Hồ Tâm",
+        "Chữ Lớn"
+    )
 
     private val permLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -36,6 +48,8 @@ class MainActivity : AppCompatActivity() {
         HudRepository.loadConfig(this)
         oledPreview = findViewById(R.id.oledPreview)
         tvStatus = findViewById(R.id.tvStatus)
+        tvMapsBadge = findViewById(R.id.tvMapsBadge)
+        tvActiveLayoutName = findViewById(R.id.tvActiveLayoutName)
 
         bindControls()
         observeFlows()
@@ -55,6 +69,10 @@ class MainActivity : AppCompatActivity() {
                 action = HudForegroundService.ACTION_RECONNECT
             }
             ContextCompat.startForegroundService(this, intent)
+        }
+        findViewById<Button>(R.id.btnTestStraight).setOnClickListener {
+            currentTestManeuver = Maneuver.STRAIGHT
+            HudRepository.applyTestState(currentTestManeuver, currentTestSpeed)
         }
         findViewById<Button>(R.id.btnTestLeft).setOnClickListener {
             currentTestManeuver = Maneuver.LEFT
@@ -84,7 +102,27 @@ class MainActivity : AppCompatActivity() {
         })
 
         val cfg = HudRepository.configState.value
-        val rgLayout = findViewById<RadioGroup>(R.id.rgLayout)
+        selectedLayoutMode = cfg.layoutMode.coerceIn(0, 5)
+
+        val layoutCards = listOf(
+            findViewById<LinearLayout>(R.id.cardLayout0),
+            findViewById<LinearLayout>(R.id.cardLayout1),
+            findViewById<LinearLayout>(R.id.cardLayout2),
+            findViewById<LinearLayout>(R.id.cardLayout3),
+            findViewById<LinearLayout>(R.id.cardLayout4),
+            findViewById<LinearLayout>(R.id.cardLayout5)
+        )
+
+        fun updateLayoutCardUI(activeIdx: Int) {
+            selectedLayoutMode = activeIdx
+            tvActiveLayoutName.text = "Giao diện: ${layoutNames.getOrElse(activeIdx) { "Chuẩn Chốt" }}"
+            layoutCards.forEachIndexed { idx, card ->
+                card.setBackgroundResource(
+                    if (idx == activeIdx) R.drawable.bg_layout_selected else R.drawable.bg_layout_normal
+                )
+            }
+        }
+
         val rgArrow = findViewById<RadioGroup>(R.id.rgArrow)
         val swBtIcon = findViewById<SwitchCompat>(R.id.swBtIcon)
         val swGpsIcon = findViewById<SwitchCompat>(R.id.swGpsIcon)
@@ -98,11 +136,7 @@ class MainActivity : AppCompatActivity() {
         val seekScroll = findViewById<SeekBar>(R.id.seekScroll)
         val tvScroll = findViewById<TextView>(R.id.tvScrollVal)
 
-        when (cfg.layoutMode) {
-            1 -> rgLayout.check(R.id.rbLayout1)
-            2 -> rgLayout.check(R.id.rbLayout2)
-            else -> rgLayout.check(R.id.rbLayout0)
-        }
+        updateLayoutCardUI(selectedLayoutMode)
         when (cfg.arrowStyle) {
             1 -> rgArrow.check(R.id.rbArrow1)
             2 -> rgArrow.check(R.id.rbArrow2)
@@ -121,9 +155,6 @@ class MainActivity : AppCompatActivity() {
         tvScroll.text = "Tốc độ chữ: ${cfg.scrollSpeed}"
 
         fun pushUpdatedConfig() {
-            val layoutMode = when (rgLayout.checkedRadioButtonId) {
-                R.id.rbLayout1 -> 1; R.id.rbLayout2 -> 2; else -> 0
-            }
             val arrowStyle = when (rgArrow.checkedRadioButtonId) {
                 R.id.rbArrow1 -> 1; R.id.rbArrow2 -> 2; else -> 0
             }
@@ -135,7 +166,7 @@ class MainActivity : AppCompatActivity() {
             HudRepository.updateConfig(
                 this,
                 HudConfig(
-                    layoutMode = layoutMode, arrowStyle = arrowStyle,
+                    layoutMode = selectedLayoutMode, arrowStyle = arrowStyle,
                     showBtIcon = swBtIcon.isChecked, showGpsIcon = swGpsIcon.isChecked,
                     showDivider = swDivider.isChecked, showProgressBar = swProgress.isChecked,
                     brightness = brightness, flip180 = swFlip180.isChecked,
@@ -145,7 +176,13 @@ class MainActivity : AppCompatActivity() {
             )
         }
 
-        rgLayout.setOnCheckedChangeListener { _, _ -> pushUpdatedConfig() }
+        layoutCards.forEachIndexed { idx, card ->
+            card.setOnClickListener {
+                updateLayoutCardUI(idx)
+                pushUpdatedConfig()
+            }
+        }
+
         rgArrow.setOnCheckedChangeListener { _, _ -> pushUpdatedConfig() }
         listOf(swBtIcon, swGpsIcon, swDivider, swProgress, swFlip180, swInvert, swIdleMode)
             .forEach { it.setOnCheckedChangeListener { _, _ -> pushUpdatedConfig() } }
@@ -170,8 +207,10 @@ class MainActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             HudRepository.statusText.collect { status ->
-                val notifOk = if (isNotificationListenerEnabled()) "OK" else "CHƯA BẬT"
-                tvStatus.text = "BLE: $status | Quyền Maps: $notifOk"
+                tvStatus.text = status
+                val notifOk = isNotificationListenerEnabled()
+                tvMapsBadge.text = if (notifOk) "MAPS: OK" else "BẬT MAPS"
+                tvMapsBadge.setTextColor(if (notifOk) 0xFF38B6FF.toInt() else 0xFFFCA5A5.toInt())
             }
         }
     }
